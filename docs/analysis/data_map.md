@@ -147,3 +147,39 @@ PostgreSQL автоматически создаёт B-tree индексы дл�
 | olist_order_reviews_dataset.csv | `order_reviews` | `comment_message` | `text` | aparelho eficiente... | Нет | Нет | ПДн (свободный текст); NULL у 58 247 отзывов |
 | olist_order_reviews_dataset.csv | `order_reviews` | `creation_date` | `timestamp` | 2018-05-22 00:00:00 | Да | Нет | Коммерческая тайна |
 | olist_order_reviews_dataset.csv | `order_reviews` | `answer_timestamp` | `timestamp` | 2018-05-23 16:45:47 | Да | Нет | Коммерческая тайна |
+
+
+## 4 Классификация данных
+
+Набор Olist обезличен, поэтому классификация условная: данные рассматриваются так, как если бы это была рабочая система маркетплейса.
+
+**Персональные данные**
+
+По определению статьи 3 Федерального закона № 152-ФЗ в базе к ним относятся:
+
+customers.customer_unique_id и customers.customer_id: идентификаторы покупателя;
+customers.zip_prefix в сочетании с городом и штатом из zip_codes: адрес покупателя, косвенный идентификатор;
+orders.customer_id: связь заказа с покупателем (история покупок конкретного человека);
+order_reviews.comment_title и order_reviews.comment_message: свободный текст, в котором покупатель может указать ФИО, телефон или адрес;
+sellers.zip_prefix: относится к ПДн, если продавец физическое лицо или индивидуальный предприниматель.
+
+Специальных категорий ПДн (здоровье, национальность, убеждения) и биометрии в данных нет.
+
+**Коммерческая тайна**
+
+Сведения о деятельности маркетплейса и продавцов, раскрытие которых вредит бизнесу:
+
+order_items.price, order_items.freight_value, order_payments.payment_value: объёмы продаж и выручка;
+order_payments.payment_type и payment_installments: структура оплат и условия рассрочки;
+sellers.seller_id в связке с продажами: выручка конкретного продавца;
+статусы и даты в orders и order_items.shipping_limit_date: показатели логистики и исполнения заказов;
+order_reviews.order_id, creation_date, answer_timestamp: связь отзыва с заказом и скорость реакции.
+
+**Открытые данные**
+
+Информация, которая видна на витрине или не относится к людям и сделкам :
+
+product_categories: названия и переводы категорий;
+products: категория и физические характеристики товара;
+zip_codes и geolocation_points: справочник индексов, городов и координат;
+order_reviews.review_score: оценка, публикуемая на витрине. Это допущение: оценка открыта без привязки к заказу и покупателю.
