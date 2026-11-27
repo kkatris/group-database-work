@@ -15,3 +15,27 @@
 
 5. Финансовый специалист (finance)
 Работает с транзакциями, возвратами и комиссиями маркетплейса. Имеет доступ к суммам платежей, способам оплаты и рассрочкам. Может создавать корректирующие записи по платежам, но не имеет права физически удалять финансовые транзакции (только помечать как отмененные).
+
+## 2. Матрица доступа
+
+| Сущность | Категория данных | Роль | Разрешённые операции | Запрещённые операции | Основание ограничения |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `customers` | ПДн | `admin_db` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | — | Служебная необходимость |
+| `customers` | ПДн | `analyst` | `SELECT` (только обезличенные данные через VIEW) | `INSERT`, `UPDATE`, `DELETE` | 152-ФЗ (минимизация ПДн) |
+| `customers` | ПДн | `support` | `SELECT` (ФИО, контакты), `UPDATE` (контакты) | `DELETE` | 152-ФЗ (обработка для поддержки) |
+| `customers` | ПДн | `seller` | Нет доступа | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | Бизнес-правило (продавец не видит базу клиентов) |
+| `orders`, `order_items` | Коммерческая тайна | `admin_db` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | — | Служебная необходимость |
+| `orders`, `order_items` | Коммерческая тайна | `analyst` | `SELECT` | `INSERT`, `UPDATE`, `DELETE` | Бизнес-правило (только чтение для отчетов) |
+| `orders`, `order_items` | Коммерческая тайна | `support` | `SELECT`, `UPDATE` (только статус) | `INSERT`, `DELETE` | Бизнес-правило (изменение статуса при обращении) |
+| `orders`, `order_items` | Коммерческая тайна | `seller` | `SELECT` (только свои заказы) | `INSERT`, `UPDATE`, `DELETE` | Бизнес-правило (изоляция данных продавцов) |
+| `order_payments` | Коммерческая тайна | `admin_db` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | — | Служебная необходимость |
+| `order_payments` | Коммерческая тайна | `analyst` | Нет доступа (только агрегированные суммы) | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | 98-ФЗ (защита выручки) |
+| `order_payments` | Коммерческая тайна | `support` | `SELECT` (только статус оплаты) | `INSERT`, `UPDATE`, `DELETE` | Бизнес-правило (консультация клиента) |
+| `order_payments` | Коммерческая тайна | `finance` | `SELECT`, `INSERT`, `UPDATE` | `DELETE` | 98-ФЗ (финансовый аудит, запрет удаления) |
+| `order_reviews` | ПДн / Открытые | `admin_db` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | — | Служебная необходимость |
+| `order_reviews` | ПДн / Открытые | `analyst` | `SELECT` (только оценка, без текста) | `INSERT`, `UPDATE`, `DELETE` | 152-ФЗ (текст может содержать ПДн) |
+| `order_reviews` | ПДн / Открытые | `support` | `SELECT` (полный доступ), `UPDATE` (ответ) | `DELETE` | Бизнес-правило (разбор жалоб) |
+| `products`, `product_categories`, `sellers` | Открытые | `admin_db` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | — | Служебная необходимость |
+| `products`, `product_categories`, `sellers` | Открытые | `analyst` | `SELECT` | `INSERT`, `UPDATE`, `DELETE` | Бизнес-правило (только чтение) |
+| `products`, `product_categories`, `sellers` | Открытые | `support` | `SELECT` | `INSERT`, `UPDATE`, `DELETE` | Бизнес-правило (консультирование) |
+| `products`, `product_categories`, `sellers` | Открытые | `seller` | `SELECT` (только свои товары), `UPDATE` (свои товары) | `INSERT`, `DELETE` (других) | Бизнес-правило (изоляция каталогов) |
