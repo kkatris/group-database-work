@@ -64,3 +64,80 @@ WHERE o.status = 'delivered'
 GROUP BY COALESCE(pc.category_name_en, p.category_name, 'unknown')
 ORDER BY revenue DESC
 LIMIT 10;
+
+Запрос 4. Оконная функция SUM() OVER
+Цель: выручка по месяцам и нарастающий итог.
+WITH monthly AS (
+    SELECT DATE_TRUNC('month', o.purchase_timestamp)::date AS month,
+           SUM(oi.price) AS revenue
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.order_id
+    WHERE o.status = 'delivered'
+    GROUP BY DATE_TRUNC('month', o.purchase_timestamp)
+)
+SELECT month,
+       revenue,
+       SUM(revenue) OVER (ORDER BY month) AS cumulative_revenue
+FROM monthly
+ORDER BY month;
+
+Запрос 5. Оконная функция SUM(COUNT(*)) OVER
+Цель: доля заказов по статусам.
+SELECT status,
+       COUNT(*) AS orders_cnt,
+       ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 2) AS share_pct
+FROM orders
+GROUP BY status
+ORDER BY orders_cnt DESC;
+
+Запрос 6. GROUP BY + HAVING
+Цель: крупные продавцы (более 100 доставленных заказов) и их выручка.
+SELECT oi.seller_id,
+       COUNT(DISTINCT oi.order_id) AS orders_cnt,
+       SUM(oi.price)               AS revenue
+FROM order_items oi
+JOIN orders o ON o.order_id = oi.order_id
+WHERE o.status = 'delivered'
+GROUP BY oi.seller_id
+HAVING COUNT(DISTINCT oi.order_id) > 100
+ORDER BY revenue DESC;
+
+Запрос 7. Материализованное представление (витрина данных)
+Цель: витрина по продавцам: город, число заказов (нагрузка), выручка,средняя оценка покупателей и уровень риска.
+Уровень риска по средней оценке: ниже 3 - HIGH, ниже 4 - MEDIUM, иначе LOW; если оценок нет - NO_DATA.
+В витрину входят продавцы, у которых есть доставленные заказы.
+CREATE MATERIALIZED VIEW mv_seller_showcase AS
+SELECT s.seller_id,
+       z.city,
+       z.state,
+       COUNT(*)                     AS orders_cnt,
+       SUM(so.order_revenue)        AS revenue,
+       ROUND(AVG(r.score), 2)       AS avg_score,
+       CASE
+           WHEN AVG(r.score) IS NULL THEN 'NO_DATA'
+           WHEN AVG(r.score) < 3     THEN 'HIGH'
+           WHEN AVG(r.score) < 4     THEN 'MEDIUM'
+           ELSE 'LOW'
+       END                          AS risk_level
+FROM (SELECT seller_id, order_id, SUM(price) AS order_revenue
+      FROM order_items
+      GROUP BY seller_id, order_id) so
+JOIN orders o       ON o.order_id = so.order_id
+JOIN sellers s      ON s.seller_id = so.seller_id
+JOIN zip_codes z    ON z.zip_prefix = s.zip_prefix
+LEFT JOIN (SELECT order_id, AVG(review_score) AS score
+           FROM order_reviews
+           GROUP BY order_id) r ON r.order_id = so.order_id
+WHERE o.status = 'delivered'
+GROUP BY s.seller_id, z.city, z.state;
+
+-- Обновление витрины после загрузки новых данных
+REFRESH MATERIALIZED VIEW mv_seller_showcase;
+
+-- Работа с витриной: продавцы высокого риска с наибольшей выручкой
+SELECT seller_id, city, state, orders_cnt, revenue, avg_score, risk_level
+FROM mv_seller_showcase
+WHERE risk_level = 'HIGH'
+ORDER BY revenue DESC
+LIMIT 10;
+
