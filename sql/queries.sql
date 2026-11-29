@@ -2,13 +2,13 @@
 SET search_path TO olist;
 
 Запрос 1. CTE + JOIN
-Цель: ТОП-5 продавцов по выручке за последний год с указанием общей суммы незавершённых заказов (заказы в статусах created, approved, invoiced, processing, shipped).
+Цель: ТОП-5 продавцов по выручке за последний год датасета с указанием общей суммы незавершённых заказов за весь период (заказы в статусах created, approved, invoiced, processing, shipped).
 
 WITH seller_totals AS (
     SELECT oi.seller_id,
            SUM(oi.price) FILTER (
                WHERE o.status = 'delivered'
-                 AND o.purchase_timestamp >
+                 AND o.purchase_timestamp >=
                      (SELECT MAX(purchase_timestamp) FROM orders) - INTERVAL '1 year'
            ) AS revenue_last_year,
            SUM(oi.price + oi.freight_value) FILTER (
@@ -36,17 +36,15 @@ LIMIT 5;
 SELECT o.order_id,
        o.status,
        i.items_total,
-       p.paid_total,
-       ROUND(p.paid_total / i.items_total * 100, 1) AS paid_pct
+       COALESCE(p.paid_total, 0) AS paid_total,
+       ROUND(COALESCE(p.paid_total, 0) / i.items_total * 100, 1) AS paid_pct
 FROM orders o
 JOIN (SELECT order_id, SUM(price + freight_value) AS items_total
       FROM order_items
       GROUP BY order_id) i ON i.order_id = o.order_id
-JOIN (SELECT order_id, SUM(payment_value) AS paid_total
-      FROM order_payments
-      GROUP BY order_id) p ON p.order_id = o.order_id
+LEFT JOIN view_order_payments_total p ON p.order_id = o.order_id
 WHERE o.status NOT IN ('canceled', 'unavailable')
-  AND p.paid_total < 0.8 * i.items_total
+  AND COALESCE(p.paid_total, 0) < 0.8 * i.items_total
 ORDER BY paid_pct;
 
 Запрос 3. JOIN + GROUP BY
@@ -66,7 +64,7 @@ ORDER BY revenue DESC
 LIMIT 10;
 
 Запрос 4. Оконная функция SUM() OVER
-Цель: выручка по месяцам и нарастающий итог.
+Цель: выручка по месяцам оформления доставленных заказов и нарастающий итог.
 WITH monthly AS (
     SELECT DATE_TRUNC('month', o.purchase_timestamp)::date AS month,
            SUM(oi.price) AS revenue
