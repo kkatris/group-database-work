@@ -17,7 +17,8 @@ CREATE TABLE zip_codes (
     (lat IS NOT NULL AND lng IS NOT NULL
      AND lat BETWEEN -90 AND 90
      AND lng BETWEEN -180 AND 180)
-)
+    )
+);
 
 -- 2. Точки геолокации 
 CREATE TABLE geolocation_points (
