@@ -1,6 +1,6 @@
 ## 1. Описание предметной области
 
-База данных описывает работу онлайн-маркетплейса, на котором независимые продавцы размещают товары, а покупатели оформляют заказы. Центральная сущность это заказ: он принадлежит покупателю, состоит из позиций (товар конкретного продавца), оплачивается одним или несколькими платежами и после доставки получает отзыв. Автоматизируются приём и оплата заказов, учёт товаров и продавцов, отслеживание статусов и сроков доставки, сбор отзывов покупателей. Пользователи системы: оператор маркетплейса, продавец, аналитик, служба поддержки, финансовый специалист и администратор БД. На основе данных принимаются решения о том, каких продавцов поощрять или контролировать (выручка, доля плохих отзывов и отмен), какие категории товаров растут, где нарушаются сроки доставки и какие способы оплаты и рассрочки популярны. Данные охватывают период с 4 сентября 2016 по 17 октября 2018 года. Часть данных относится к покупателям и их адресам, а суммы продаж и платежей продавцов считаются коммерческой тайной, поэтому доступ к ним разграничивается.
+База данных описывает работу онлайн-маркетплейса, на котором независимые продавцы размещают товары, а покупатели оформляют заказы. Центральная сущность это заказ: он принадлежит покупателю, состоит из позиций (товар конкретного продавца), оплачивается одним или несколькими платежами. Автоматизируются приём и оплата заказов, учёт товаров и продавцов, отслеживание статусов и сроков доставки, сбор отзывов покупателей. Пользователи системы: продавец, аналитик, служба поддержки, финансовый специалист и администратор БД. На основе данных принимаются решения о том, каких продавцов поощрять или контролировать (выручка, доля плохих отзывов и отмен), какие категории товаров растут, где нарушаются сроки доставки и какие способы оплаты и рассрочки популярны. Данные охватывают период с 4 сентября 2016 по 17 октября 2018 года. 
 
 
 ## 2. Выделение сущностей и атрибутов
@@ -106,11 +106,11 @@ PostgreSQL автоматически создаёт B-tree индексы дл�
 | olist_geolocation_dataset.csv | `geolocation_points` | `lng` | `numeric(9,6)` | -46.639292 | Да | Нет | Открытые |
 | olist_customers_dataset.csv | `customers` | `customer_id` | `uuid` | 06b8999e2fba1a1fbc88172c00ba8bc7 | Да | Да (PK) | ПДн (псевдоним покупателя в заказе) |
 | olist_customers_dataset.csv | `customers` | `customer_unique_id` | `uuid` | 861eff4711a542e4b93843c6dd7febb0 | Да | Нет | ПДн (идентификатор покупателя) |
-| olist_customers_dataset.csv | `customers` | `zip_prefix` | `char(5)` | 14409 | Да | Нет (FK) | ПДн (адрес, косвенный идентификатор) |
+| olist_customers_dataset.csv | `customers` | `zip_prefix` | `char(5)` | 14409 | Да | Нет (FK) | ПДн (почтовый индекс, косвенный идентификатор) |
 | olist_sellers_dataset.csv | `sellers` | `seller_id` | `uuid` | 3442f8959a84dea7ee197c632cb2df15 | Да | Да (PK) | Коммерческая тайна (связка с объёмом продаж) |
 | olist_sellers_dataset.csv | `sellers` | `zip_prefix` | `char(5)` | 13023 | Да | Нет (FK) | Ограниченного доступа; ПДн, если продавец физлицо или ИП |
 | product_category_name_translation.csv | `product_categories` | `category_name` | `varchar(64)` | beleza_saude | Да | Да (PK) | Открытые |
-| product_category_name_translation.csv | `product_categories` | `category_name_en` | `varchar(64)` | health_beauty | Нет | Да | Открытые; пусто у 2 категорий |
+| product_category_name_translation.csv | `product_categories` | `category_name_en` | `varchar(64)` | health_beauty | Нет | Да (UNIQUE для ненулевых значений) | Открытые; NULL у 2 категорий |
 | olist_products_dataset.csv | `products` | `product_id` | `uuid` | 1e9e8ef04dbcff4541ed26657ea517e5 | Да | Да (PK) | Открытые |
 | olist_products_dataset.csv | `products` | `category_name` | `varchar(64)` | perfumaria | Нет | Нет (FK) | Открытые; NULL у 610 товаров |
 | olist_products_dataset.csv | `products` | `name_length` | `smallint` | 40 | Нет | Нет | Открытые; NULL у 610 товаров |
@@ -128,15 +128,15 @@ PostgreSQL автоматически создаёт B-tree индексы дл�
 | olist_orders_dataset.csv | `orders` | `delivered_carrier_date` | `timestamp` | 2017-10-04 19:55:00 | Нет | Нет | Коммерческая тайна; NULL у 1 783 заказов |
 | olist_orders_dataset.csv | `orders` | `delivered_customer_date` | `timestamp` | 2017-10-10 21:25:13 | Нет | Нет | Коммерческая тайна; NULL у 2 965 заказов |
 | olist_orders_dataset.csv | `orders` | `estimated_delivery_date` | `timestamp` | 2017-10-18 00:00:00 | Да | Нет | Коммерческая тайна |
-| olist_order_items_dataset.csv | `order_items` | `order_id` | `uuid` | 00010242fe8c5a6d1ba2dd792cb16214 | Да | Да (часть PK, FK) | Коммерческая тайна |
-| olist_order_items_dataset.csv | `order_items` | `order_item_id` | `smallint` | 1 | Да | Да (часть PK) | Служебный номер позиции |
+| olist_order_items_dataset.csv | `order_items` | `order_id` | `uuid` | 00010242fe8c5a6d1ba2dd792cb16214 | Да | Нет (часть PK, FK) | Коммерческая тайна |
+| olist_order_items_dataset.csv | `order_items` | `order_item_id` | `smallint` | 1 | Да | Нет (часть PK) | Служебный номер позиции |
 | olist_order_items_dataset.csv | `order_items` | `product_id` | `uuid` | 4244733e06e7ecb4970a6e2683c13e61 | Да | Нет (FK) | Коммерческая тайна |
 | olist_order_items_dataset.csv | `order_items` | `seller_id` | `uuid` | 48436dade18ac8b2bce089ec2a041202 | Да | Нет (FK) | Коммерческая тайна |
 | olist_order_items_dataset.csv | `order_items` | `shipping_limit_date` | `timestamp` | 2017-09-19 09:45:35 | Да | Нет | Коммерческая тайна |
 | olist_order_items_dataset.csv | `order_items` | `price` | `numeric(10,2)` | 58.90 | Да | Нет | Коммерческая тайна |
 | olist_order_items_dataset.csv | `order_items` | `freight_value` | `numeric(10,2)` | 13.29 | Да | Нет | Коммерческая тайна |
-| olist_order_payments_dataset.csv | `order_payments` | `order_id` | `uuid` | b81ef226f3fe1789b1e8b2acac839d17 | Да | Да (часть PK, FK) | Коммерческая тайна |
-| olist_order_payments_dataset.csv | `order_payments` | `payment_sequential` | `smallint` | 1 | Да | Да (часть PK) | Служебный номер платежа |
+| olist_order_payments_dataset.csv | `order_payments` | `order_id` | `uuid` | b81ef226f3fe1789b1e8b2acac839d17 | Да | Нет (часть PK, FK) | Коммерческая тайна |
+| olist_order_payments_dataset.csv | `order_payments` | `payment_sequential` | `smallint` | 1 | Да | Нет (часть PK) | Служебный номер платежа |
 | olist_order_payments_dataset.csv | `order_payments` | `payment_type` | `varchar(20)` | credit_card | Да | Нет | Коммерческая тайна; 5 допустимых значений |
 | olist_order_payments_dataset.csv | `order_payments` | `payment_installments` | `smallint` | 8 | Да | Нет | Коммерческая тайна; от 0 до 24 |
 | olist_order_payments_dataset.csv | `order_payments` | `payment_value` | `numeric(10,2)` | 99.33 | Да | Нет | Коммерческая тайна |
@@ -146,7 +146,7 @@ PostgreSQL автоматически создаёт B-tree индексы дл�
 | olist_order_reviews_dataset.csv | `order_reviews` | `comment_title` | `varchar(100)` | recomendo | Нет | Нет | ПДн (свободный текст); NULL у 87 656 отзывов |
 | olist_order_reviews_dataset.csv | `order_reviews` | `comment_message` | `text` | aparelho eficiente... | Нет | Нет | ПДн (свободный текст); NULL у 58 247 отзывов |
 | olist_order_reviews_dataset.csv | `order_reviews` | `creation_date` | `timestamp` | 2018-05-22 00:00:00 | Да | Нет | Коммерческая тайна |
-| olist_order_reviews_dataset.csv | `order_reviews` | `answer_timestamp` | `timestamp` | 2018-05-23 16:45:47 | Да | Нет | Коммерческая тайна |
+| olist_order_reviews_dataset.csv | `order_reviews` | `answer_timestamp` | `timestamp` | 2018-05-23 16:45:47 | Нет | Нет | Коммерческая тайна |
 
 
 ## 4 Классификация данных
