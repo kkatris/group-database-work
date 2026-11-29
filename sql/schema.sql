@@ -11,15 +11,22 @@ CREATE TABLE zip_codes (
     lng NUMERIC(9,6),
     CONSTRAINT chk_zip_format CHECK (zip_prefix ~ '^[0-9]{5}$'),
     CONSTRAINT chk_state_format CHECK (state ~ '^[A-Z]{2}$'),
-    CONSTRAINT chk_coords CHECK ((lat IS NULL AND lng IS NULL) OR (lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180))
-);
+    CONSTRAINT chk_coords CHECK (
+    (lat IS NULL AND lng IS NULL)
+    OR
+    (lat IS NOT NULL AND lng IS NOT NULL
+     AND lat BETWEEN -90 AND 90
+     AND lng BETWEEN -180 AND 180)
+)
 
 -- 2. Точки геолокации 
 CREATE TABLE geolocation_points (
     point_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     zip_prefix CHAR(5) NOT NULL REFERENCES zip_codes(zip_prefix),
-    lat NUMERIC(9,6) NOT NULL,
+    lat NUMERIC(9,6) NOT NULL
+    CHECK (lat BETWEEN -90 AND 90),
     lng NUMERIC(9,6) NOT NULL
+    CHECK (lng BETWEEN -180 AND 180)
 );
 
 -- 3. Покупатели
@@ -45,9 +52,9 @@ CREATE TABLE product_categories (
 CREATE TABLE products (
     product_id UUID PRIMARY KEY,
     category_name VARCHAR(64) REFERENCES product_categories(category_name),
-    name_length SMALLINT,
-    description_length INTEGER,
-    photos_qty SMALLINT,
+    name_length SMALLINT CHECK (name_length >= 0),
+    description_length INTEGER CHECK (description_length >= 0),
+    photos_qty SMALLINT CHECK (photos_qty >= 0),
     weight_g INTEGER CHECK (weight_g >= 0),
     length_cm INTEGER CHECK (length_cm > 0),
     height_cm INTEGER CHECK (height_cm > 0),
@@ -58,13 +65,25 @@ CREATE TABLE products (
 CREATE TABLE orders (
     order_id UUID PRIMARY KEY,
     customer_id UUID NOT NULL UNIQUE REFERENCES customers(customer_id),
-    status VARCHAR(20) NOT NULL CHECK (status IN ('created', 'approved', 'invoiced', 'processing', 'shipped', 'delivered', 'unavailable', 'canceled')),
+    status VARCHAR(20) NOT NULL CHECK (
+        status IN (
+            'created', 'approved', 'invoiced',
+            'processing', 'shipped', 'delivered',
+            'unavailable', 'canceled'
+        )
+    ),
     purchase_timestamp TIMESTAMP NOT NULL,
     approved_at TIMESTAMP,
     delivered_carrier_date TIMESTAMP,
     delivered_customer_date TIMESTAMP,
     estimated_delivery_date TIMESTAMP NOT NULL,
-    CONSTRAINT chk_dates CHECK (approved_at IS NULL OR approved_at >= purchase_timestamp)
+    CONSTRAINT chk_dates CHECK (
+        approved_at IS NULL OR approved_at >= purchase_timestamp
+    ),
+    CONSTRAINT chk_delivery_date CHECK (
+        delivered_customer_date IS NULL
+        OR delivered_customer_date >= purchase_timestamp
+    )
 );
 
 -- 8. Позиции заказов
