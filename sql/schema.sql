@@ -127,3 +127,6 @@ CREATE INDEX idx_customers_unique_id ON customers(customer_unique_id);
 
 -- Индекс для быстрого соединения замеров координат со справочником индексов
 CREATE INDEX idx_geolocation_points_zip ON geolocation_points(zip_prefix);
+
+-- Индекс для поиска позиций заказов конкретного продавца
+CREATE INDEX idx_order_items_seller_id ON order_items(seller_id);
