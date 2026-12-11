@@ -1,8 +1,8 @@
-## 3 Аналитические запросы и витрина данных
+-- 3 Аналитические запросы и витрина данных
 SET search_path TO olist;
 
-Запрос 1. CTE + JOIN
-Цель: ТОП-5 продавцов по выручке за последний год датасета с указанием общей суммы незавершённых заказов за весь период (заказы в статусах created, approved, invoiced, processing, shipped).
+--Запрос 1. CTE + JOIN
+--Цель: ТОП-5 продавцов по выручке за последний год датасета с указанием общей суммы незавершённых заказов за весь период (заказы в статусах created, approved, invoiced, processing, shipped).
 
 WITH seller_totals AS (
     SELECT oi.seller_id,
@@ -30,8 +30,8 @@ WHERE t.revenue_last_year IS NOT NULL
 ORDER BY t.revenue_last_year DESC
 LIMIT 5;
 
-Запрос 2. Подзапросы
-Цель: найти заказы, по которым оплачено меньше 80% их стоимости (товары + доставка). Отменённые и недоступные заказы не учитываются.
+--Запрос 2. Подзапросы
+--Цель: найти заказы, по которым оплачено меньше 80% их стоимости (товары + доставка). Отменённые и недоступные заказы не учитываются.
 
 SELECT o.order_id,
        o.status,
@@ -47,9 +47,9 @@ WHERE o.status NOT IN ('canceled', 'unavailable')
   AND COALESCE(p.paid_total, 0) < 0.8 * i.items_total
 ORDER BY paid_pct;
 
-Запрос 3. JOIN + GROUP BY
-Цель: ТОП-10 категорий товаров по выручке (доставленные заказы).
-Товары без категории показываются как 'unknown'.
+--Запрос 3. JOIN + GROUP BY
+--Цель: ТОП-10 категорий товаров по выручке (доставленные заказы).
+--Товары без категории показываются как 'unknown'.
 
 SELECT COALESCE(pc.category_name_en, p.category_name, 'unknown') AS category,
        COUNT(DISTINCT oi.order_id) AS orders_cnt,
@@ -63,8 +63,8 @@ GROUP BY COALESCE(pc.category_name_en, p.category_name, 'unknown')
 ORDER BY revenue DESC
 LIMIT 10;
 
-Запрос 4. Оконная функция SUM() OVER
-Цель: выручка по месяцам оформления доставленных заказов и нарастающий итог.
+--Запрос 4. Оконная функция SUM() OVER
+--Цель: выручка по месяцам оформления доставленных заказов и нарастающий итог.
 WITH monthly AS (
     SELECT DATE_TRUNC('month', o.purchase_timestamp)::date AS month,
            SUM(oi.price) AS revenue
@@ -79,8 +79,8 @@ SELECT month,
 FROM monthly
 ORDER BY month;
 
-Запрос 5. Оконная функция SUM(COUNT(*)) OVER
-Цель: доля заказов по статусам.
+--Запрос 5. Оконная функция SUM(COUNT(*)) OVER
+--Цель: доля заказов по статусам.
 SELECT status,
        COUNT(*) AS orders_cnt,
        ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 2) AS share_pct
@@ -88,8 +88,8 @@ FROM orders
 GROUP BY status
 ORDER BY orders_cnt DESC;
 
-Запрос 6. GROUP BY + HAVING
-Цель: крупные продавцы (более 100 доставленных заказов) и их выручка.
+--Запрос 6. GROUP BY + HAVING
+--Цель: крупные продавцы (более 100 доставленных заказов) и их выручка.
 SELECT oi.seller_id,
        COUNT(DISTINCT oi.order_id) AS orders_cnt,
        SUM(oi.price)               AS revenue
@@ -100,10 +100,10 @@ GROUP BY oi.seller_id
 HAVING COUNT(DISTINCT oi.order_id) > 100
 ORDER BY revenue DESC;
 
-Запрос 7. Материализованное представление (витрина данных)
-Цель: витрина по продавцам: город, число заказов (нагрузка), выручка,средняя оценка покупателей и уровень риска.
-Уровень риска по средней оценке: ниже 3 - HIGH, ниже 4 - MEDIUM, иначе LOW; если оценок нет - NO_DATA.
-В витрину входят продавцы, у которых есть доставленные заказы.
+--Запрос 7. Материализованное представление (витрина данных)
+--Цель: витрина по продавцам: город, число заказов (нагрузка), выручка,средняя оценка покупателей и уровень риска.
+--Уровень риска по средней оценке: ниже 3 - HIGH, ниже 4 - MEDIUM, иначе LOW; если оценок нет - NO_DATA.
+--В витрину входят продавцы, у которых есть доставленные заказы.
 CREATE MATERIALIZED VIEW mv_seller_showcase AS
 SELECT s.seller_id,
        z.city,
