@@ -145,8 +145,6 @@ docker exec olist-project pg_isready -U postgres -d olist_db
 
 ### Последовательность SQL-скриптов
 
-Перед запуском `queries.sql` текстовые заголовки и пояснения должны быть оформлены как SQL-комментарии (`--`).
-
 ```bash
 for script in schema seed views queries triggers_functions roles; do
   docker exec -i olist-project psql -X -v ON_ERROR_STOP=1 \
