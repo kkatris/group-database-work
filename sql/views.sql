@@ -1,34 +1,37 @@
+--- Создание представлений (VIEW) базы данных Olist.
+
+-- Выполняется после schema.sql и seed.sql,
+-- перед queries.sql и roles.sql от имени postgres.
+
+BEGIN;
+
+--- 1. Представление общей суммы платежей по каждому заказу
+
+-- Предоставляет агрегированные данные без раскрытия
+-- отдельных платежных операций.
+
 CREATE OR REPLACE VIEW olist.view_order_payments_total AS
-SELECT order_id, SUM(payment_value) AS paid_total
+SELECT
+    order_id,
+    SUM(payment_value) AS paid_total
 FROM olist.order_payments
 GROUP BY order_id;
-CREATE MATERIALIZED VIEW olist.mv_seller_showcase AS
-WITH seller_orders AS (
-    SELECT seller_id, order_id, SUM(price) AS order_revenue
-    FROM olist.order_items
-    GROUP BY seller_id, order_id
-),
-order_scores AS (
-    SELECT order_id, AVG(review_score::numeric) AS score
-    FROM olist.order_reviews
-    GROUP BY order_id
-)
-SELECT s.seller_id,
-       z.city,
-       z.state,
-       COUNT(*) AS orders_cnt,
-       SUM(so.order_revenue) AS revenue,
-       ROUND(AVG(r.score), 2) AS avg_score,
-       CASE
-           WHEN AVG(r.score) IS NULL THEN 'NO_DATA'
-           WHEN AVG(r.score)<3 THEN 'HIGH'
-           WHEN AVG(r.score)<4 THEN 'MEDIUM'
-           ELSE 'LOW'
-       END AS risk_level
-FROM seller_orders AS so
-JOIN olist.orders AS o ON o.order_id=so.order_id
-JOIN olist.sellers AS s ON s.seller_id=so.seller_id
-JOIN olist.zip_codes AS z ON z.zip_prefix=s.zip_prefix
-LEFT JOIN order_scores AS r ON r.order_id=so.order_id
-WHERE o.status='delivered'
-GROUP BY s.seller_id, z.city, z.state;
+
+
+--- 2. Представление покупателей с хешированными идентификаторами
+
+-- Ограничивает доступ аналитика к персональным данным покупателей.
+
+CREATE OR REPLACE VIEW olist.view_customers_anonymized AS
+SELECT
+    encode(sha256(convert_to(c.customer_id::text, 'UTF8')), 'hex')
+        AS customer_id_hash,
+    encode(sha256(convert_to(c.customer_unique_id::text, 'UTF8')), 'hex')
+        AS customer_unique_id_hash,
+    z.city,
+    z.state
+FROM olist.customers c
+JOIN olist.zip_codes z
+    ON c.zip_prefix = z.zip_prefix;
+
+COMMIT;
