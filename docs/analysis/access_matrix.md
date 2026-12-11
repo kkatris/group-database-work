@@ -2,7 +2,7 @@
 Для разграничения доступа к данным маркетплейса выделяются следующие роли:
 
 1. Администратор БД (admin_db)
-Администратор БД (admin_db). Обеспечивает работоспособность базы данных. Управляет пользователями, выдаёт права доступа, организует резервное копирование и следит за производительностью базы данных. Имеет полный доступ к данным и структуре БД. Не участвует в обычных бизнес-процессах маркетплейса, а изменение данных выполняет только при необходимости обслуживания системы.
+Администратор БД (admin_db). Обеспечивает работоспособность базы данных. Управляет пользователями, выдаёт права доступа, организует резервное копирование и следит за производительностью базы данных. Имеет полный доступ к данным основных таблиц, право создания объектов схемы и чтения журнала аудита. Не участвует в обычных бизнес-процессах маркетплейса, а изменение данных выполняет только при необходимости обслуживания системы.
 
 2. Аналитик (analyst)
 Изучает поведение покупателей и эффективность продаж. Строит отчёты по выручке, популярным категориям товаров, динамике заказов и эффективности продавцов. Имеет доступ к необходимым для аналитики данным в режиме чтения. Не имеет прямого доступа к идентификаторам покупателей и текстам отзывов, которые могут содержать персональные данные. Информация о платежах предоставляется в агрегированном виде.
@@ -56,11 +56,11 @@
 | `sellers` | Коммерческая тайна / ПДн | `support` | SELECT | INSERT, UPDATE, DELETE | Бизнес-правило (обработка обращений продавцов) |
 | `sellers` | Коммерческая тайна / ПДн | `seller` | SELECT собственной записи через представление | Прямой SELECT, INSERT, UPDATE, DELETE | Бизнес-правило (изоляция данных продавцов) |
 | `zip_codes` | Открытые | `admin_db` | SELECT, INSERT, UPDATE, DELETE | — | Служебная необходимость |
-| `zip_codes` | Открытые | `analyst` | SELECT | INSERT, UPDATE, DELETE | Бизнес-правило (анализ географии продаж) |
+| `zip_codes` | Открытые | `analyst` | SELECT (только zip_prefix, city, state) | SELECT полей lat и lng, INSERT, UPDATE, DELETE | Бизнес-правило (анализ географии продаж) |
 | `zip_codes` | Открытые | `support` | SELECT | INSERT, UPDATE, DELETE | Бизнес-правило (просмотр географических данных) |
 | `zip_codes` | Открытые | `seller` | SELECT | INSERT, UPDATE, DELETE | Бизнес-правило (просмотр географического справочника) |
 | `geolocation_points` | Открытые | `admin_db` | SELECT, INSERT, UPDATE, DELETE | — | Служебная необходимость |
-| `geolocation_points` | Открытые | `analyst` | SELECT | INSERT, UPDATE, DELETE | Бизнес-правило (географический анализ) |
+| `geolocation_points` | Открытые | `analyst` | SELECT (только point_id, zip_prefix) | SELECT полей lat и lng, INSERT, UPDATE, DELETE | Бизнес-правило (географический анализ) |
 | `view_customers_anonymized` | Псевдонимизированные данные | `admin_db` | SELECT | — | Служебная необходимость |
 | `view_customers_anonymized` | Псевдонимизированные данные | `analyst` | SELECT | INSERT, UPDATE, DELETE | Минимизация доступа к ПДн |
 | `view_order_payments_total` | Коммерческая тайна | `admin_db` | SELECT | — | Служебная необходимость |
@@ -86,7 +86,7 @@
 
 **Организация журналирования**
    
-Все действия с конфиденциальными данными должны фиксироваться в специальной таблице audit_log. Для каждой операции INSERT, UPDATE, DELETE записывается: кто выполнил (имя роли), когда (timestamp), какая таблица затронута, тип операции, а также старые и новые значения. Журналирование обязательно включается для таблиц, содержащих ПДн (customers, order_reviews) и коммерческую тайну (order_items, order_payments, sellers). Просматривать audit_log имеет право только администратор БД. Роль analyst или support не могут удалять или изменять записи в логах.
+Все действия с конфиденциальными данными должны фиксироваться в специальной таблице audit_log. Для каждой операции INSERT, UPDATE, DELETE записывается: кто выполнил (имя роли), когда (timestamp), какая таблица затронута, тип операции, а также старые и новые значения. Журналирование обязательно включается для таблиц, содержащих ПДн (customers, order_reviews) и коммерческую тайну (order_items, order_payments, sellers, orders). Просматривать audit_log имеет право только администратор БД. Роль analyst или support не могут удалять или изменять записи в логах.
 
 **Данные, требующие шифрования**
 
@@ -108,9 +108,15 @@
 
 Привилегии на схему: GRANT ALL PRIVILEGES ON SCHEMA olist TO admin_db; (доступ к объектам схемы и создание новых объектов).
 
-Привилегии на таблицы: GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA olist TO admin_db; (полный доступ ко всем данным). Ручное изменение и удаление записей журнала запрещено внутренними правилами безопасности.
+Привилегии на таблицы: SELECT, INSERT, UPDATE, DELETE на десять основных таблиц схемы olist. Для таблицы audit_log предоставляется только SELECT. Ручное добавление, изменение и удаление записей журнала аудита запрещено.
 
-Привилегии на последовательности: GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA olist TO admin_db; (управление автоинкрементными ключами).
+Привилегии на представления: SELECT на view_customers_anonymized и view_order_payments_total.
+
+Администратор является владельцем материализованного представления mv_seller_showcase и имеет право обновлять его командой REFRESH MATERIALIZED VIEW.
+
+Привилегии на функции: GRANT EXECUTE ON FUNCTION olist.get_seller_risk(uuid) TO admin_db;
+
+Привилегии на последовательности: GRANT ALL ON SEQUENCE olist.geolocation_points_point_id_seq TO admin_db;
 
 Администратор несет ответственность за работоспособность сервера, развертывание схемы и восстановление данных из бэкапов. Без полных прав он не сможет выполнять свои обязанности.
 
@@ -118,7 +124,14 @@
 
 Привилегии на схему: GRANT USAGE ON SCHEMA olist TO analyst; (право «видеть» схему, но не менять её).
 
-Привилегии на таблицы: GRANT SELECT ON order_items, products, product_categories, sellers, zip_codes, geolocation_points TO analyst;
+Привилегии на таблицы: GRANT SELECT ON olist.order_items, olist.products,
+olist.product_categories, olist.sellers TO analyst;
+
+GRANT SELECT (zip_prefix, city, state)
+ON olist.zip_codes TO analyst;
+
+GRANT SELECT (point_id, zip_prefix)
+ON olist.geolocation_points TO analyst;
 
 GRANT SELECT (order_id, status, purchase_timestamp, approved_at, delivered_carrier_date, delivered_customer_date, estimated_delivery_date) ON orders TO analyst;
 
@@ -126,7 +139,9 @@ GRANT SELECT (order_id, review_score) ON order_reviews TO analyst;
 
 Привилегии на представления (VIEW и MATERIALIZED VIEW): GRANT SELECT ON view_customers_anonymized, view_order_payments_total, mv_seller_showcase TO analyst; (доступ к обезличенным данным, агрегированным суммам платежей и аналитической витрине).
 
-Запреты: Не выдается доступ к таблицам customers, order_payments, order_reviews (из-за ПДн и коммерческой тайны). В таблице orders запрещен доступ к атрибуту customer_id. В таблице order_reviews разрешен доступ только к атрибутам order_id и review_score. Аналитику запрещено добавлять, изменять и удалять данные.
+Привилегии на функции: GRANT EXECUTE ON FUNCTION olist.get_seller_risk(uuid) TO analyst;
+
+Запреты: прямой доступ к таблицам customers и order_payments не предоставляется. В таблице orders запрещён доступ к атрибуту customer_id. В таблице order_reviews разрешён доступ только к атрибутам order_id и review_score. В географических таблицах запрещён доступ к координатам lat и lng. Аналитику запрещено добавлять, изменять и удалять данные.
 
 Аналитику нужны данные для построения отчетов, но внутренние требования безопасности ограничивают доступ к персональным данным и отдельным финансовым транзакциям. Доступ через VIEW позволяет ограничить объем предоставляемых данных.
 
@@ -146,11 +161,11 @@ GRANT SELECT (order_id, review_score) ON order_reviews TO analyst;
 
 Привилегии на схему: GRANT USAGE ON SCHEMA olist TO seller;
 
-Привилегии на таблицы: GRANT SELECT ON products, order_items TO seller;
+Привилегии на таблицы: GRANT SELECT ON product_categories, zip_codes TO seller;
 
-Привилегии на представления (VIEW): предусматривается доступ к представлениям, содержащим информацию только о собственных продажах, товарах, заказах и оценках покупателей.
+Привилегии на представления (VIEW): GRANT SELECT ON view_my_order_items, view_my_orders, view_my_products, view_my_reviews, view_my_seller TO seller;
 
-Запреты: продавцу запрещено добавлять, изменять и удалять данные.
+Запреты: продавцу запрещён прямой доступ к основным таблицам с данными о продажах и заказах. Добавление, изменение и удаление данных запрещено.
 
 Обоснование: Продавец — это внешний пользователь. Он должен видеть только информацию о собственных товарах, продажах и заказах. Для ограничения доступа к данным других продавцов предусматриваются специальные представления, учитывающие соответствие пользователя PostgreSQL и seller_id. Изменение данных продавцом запрещено.
 
