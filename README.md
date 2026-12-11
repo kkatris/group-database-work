@@ -68,6 +68,7 @@
 │   ├── categories.csv
 │   └── products.csv
 └── README.md
+└── report.pdf   
 ```
 
 Схема потоков данных приведена в разделе 8.
