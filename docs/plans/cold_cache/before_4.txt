@@ -1,0 +1,29 @@
+SET
+WindowAgg  (cost=29678.16..31356.01 rows=95877 width=68) (actual time=83.435..83.448 rows=23 loops=1)
+  Buffers: shared hit=3 read=2960
+  ->  Sort  (cost=29678.16..29917.85 rows=95877 width=36) (actual time=83.416..83.418 rows=23 loops=1)
+        Sort Key: monthly.month
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=3 read=2960
+        ->  Subquery Scan on monthly  (cost=14962.43..19119.87 rows=95877 width=36) (actual time=83.317..83.377 rows=23 loops=1)
+              Buffers: shared read=2960
+              ->  HashAggregate  (cost=14962.43..18161.10 rows=95877 width=44) (actual time=83.316..83.374 rows=23 loops=1)
+                    Group Key: date_trunc('month'::text, o.purchase_timestamp)
+                    Planned Partitions: 4  Batches: 1  Memory Usage: 801kB
+                    Buffers: shared read=2960
+                    ->  Hash Join  (cost=3889.31..7104.84 rows=109323 width=22) (actual time=27.355..72.149 rows=110197 loops=1)
+                          Hash Cond: (oi.order_id = o.order_id)
+                          Buffers: shared read=2960
+                          ->  Seq Scan on order_items oi  (cost=0.00..2646.50 rows=112650 width=22) (actual time=0.011..13.969 rows=112650 loops=1)
+                                Buffers: shared read=1520
+                          ->  Hash  (cost=2683.01..2683.01 rows=96504 width=24) (actual time=26.830..26.831 rows=96478 loops=1)
+                                Buckets: 131072  Batches: 1  Memory Usage: 6301kB
+                                Buffers: shared read=1440
+                                ->  Seq Scan on orders o  (cost=0.00..2683.01 rows=96504 width=24) (actual time=0.010..15.636 rows=96478 loops=1)
+                                      Filter: ((status)::text = 'delivered'::text)
+                                      Rows Removed by Filter: 2963
+                                      Buffers: shared read=1440
+Planning:
+  Buffers: shared hit=252 read=45
+Planning Time: 0.874 ms
+Execution Time: 84.052 ms

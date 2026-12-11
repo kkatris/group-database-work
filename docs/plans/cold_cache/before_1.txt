@@ -1,0 +1,63 @@
+SET
+Limit  (cost=14806.02..14806.04 rows=5 width=94) (actual time=82.766..83.324 rows=5 loops=1)
+  Buffers: shared hit=2889 read=3146
+  ->  Sort  (cost=14806.02..14811.89 rows=2347 width=94) (actual time=82.764..83.321 rows=5 loops=1)
+        Sort Key: (sum(oi.price) FILTER (WHERE (((o.status)::text = 'delivered'::text) AND (o.purchase_timestamp >= ($0 - '1 year'::interval))))) DESC
+        Sort Method: top-N heapsort  Memory: 25kB
+        Buffers: shared hit=2889 read=3146
+        ->  Hash Join  (cost=14701.79..14767.04 rows=2347 width=94) (actual time=81.263..82.931 rows=2525 loops=1)
+              Hash Cond: (s.zip_prefix = z.zip_prefix)
+              Buffers: shared hit=2886 read=3146
+              ->  Hash Join  (cost=14104.31..14163.40 rows=2347 width=86) (actual time=77.414..78.530 rows=2525 loops=1)
+                    Hash Cond: (s.seller_id = oi.seller_id)
+                    Buffers: shared hit=2886 read=2980
+                    ->  Seq Scan on sellers s  (cost=0.00..50.95 rows=3095 width=22) (actual time=0.010..0.238 rows=3095 loops=1)
+                          Buffers: shared read=20
+                    ->  Hash  (cost=14074.97..14074.97 rows=2347 width=80) (actual time=77.387..77.942 rows=2525 loops=1)
+                          Buckets: 4096  Batches: 1  Memory Usage: 171kB
+                          Buffers: shared hit=2886 read=2960
+                          ->  Finalize HashAggregate  (cost=14033.69..14074.97 rows=2347 width=80) (actual time=76.502..77.686 rows=2525 loops=1)
+                                Group Key: oi.seller_id
+                                Filter: (sum(oi.price) FILTER (WHERE (((o.status)::text = 'delivered'::text) AND (o.purchase_timestamp >= ($1 - '1 year'::interval)))) IS NOT NULL)
+                                Batches: 1  Memory Usage: 2417kB
+                                Rows Removed by Filter: 570
+                                Buffers: shared hit=2886 read=2960
+                                InitPlan 1 (returns $0)
+                                  ->  Aggregate  (cost=2683.01..2683.02 rows=1 width=8) (actual time=14.100..14.101 rows=1 loops=1)
+                                        Buffers: shared read=1440
+                                        ->  Seq Scan on orders  (cost=0.00..2434.41 rows=99441 width=8) (actual time=0.007..10.290 rows=99441 loops=1)
+                                              Buffers: shared read=1440
+                                InitPlan 2 (returns $1)
+                                  ->  Aggregate  (cost=2683.01..2683.02 rows=1 width=8) (actual time=7.531..7.532 rows=1 loops=1)
+                                        Buffers: shared hit=1440
+                                        ->  Seq Scan on orders orders_1  (cost=0.00..2434.41 rows=99441 width=8) (actual time=0.004..3.551 rows=99441 loops=1)
+                                              Buffers: shared hit=1440
+                                ->  Gather  (cost=8349.18..8626.36 rows=2359 width=112) (actual time=71.713..73.663 rows=5359 loops=1)
+                                      Workers Planned: 1
+                                      Params Evaluated: $0, $1
+                                      Workers Launched: 1
+                                      Buffers: shared hit=2886 read=2960
+                                      ->  Partial HashAggregate  (cost=7349.18..7390.46 rows=2359 width=112) (actual time=47.922..48.706 rows=2680 loops=2)
+                                            Group Key: oi.seller_id
+                                            Batches: 1  Memory Usage: 1905kB
+                                            Buffers: shared hit=1446 read=1520
+                                            Worker 0:  Batches: 1  Memory Usage: 1905kB
+                                            ->  Parallel Hash Join  (cost=2756.13..5112.74 rows=66265 width=45) (actual time=12.009..30.938 rows=56325 loops=2)
+                                                  Hash Cond: (oi.order_id = o.order_id)
+                                                  Buffers: shared hit=1443 read=1520
+                                                  ->  Parallel Seq Scan on order_items oi  (cost=0.00..2182.65 rows=66265 width=44) (actual time=0.018..6.970 rows=56325 loops=2)
+                                                        Buffers: shared read=1520
+                                                  ->  Parallel Hash  (cost=2024.95..2024.95 rows=58495 width=33) (actual time=11.269..11.269 rows=49720 loops=2)
+                                                        Buckets: 131072  Batches: 1  Memory Usage: 8064kB
+                                                        Buffers: shared hit=1440
+                                                        ->  Parallel Seq Scan on orders o  (cost=0.00..2024.95 rows=58495 width=33) (actual time=0.004..2.769 rows=49720 loops=2)
+                                                              Buffers: shared hit=1440
+              ->  Hash  (cost=357.77..357.77 rows=19177 width=20) (actual time=3.759..3.760 rows=19177 loops=1)
+                    Buckets: 32768  Batches: 1  Memory Usage: 1240kB
+                    Buffers: shared read=166
+                    ->  Seq Scan on zip_codes z  (cost=0.00..357.77 rows=19177 width=20) (actual time=0.014..1.652 rows=19177 loops=1)
+                          Buffers: shared read=166
+Planning:
+  Buffers: shared hit=337 read=59 dirtied=7
+Planning Time: 2.898 ms
+Execution Time: 83.612 ms

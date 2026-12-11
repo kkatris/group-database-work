@@ -1,0 +1,30 @@
+SET
+Sort  (cost=20139.82..20141.78 rows=786 width=56) (actual time=105.745..105.752 rows=208 loops=1)
+  Sort Key: (sum(oi.price)) DESC
+  Sort Method: quicksort  Memory: 37kB
+  Buffers: shared hit=6 read=2960, temp read=654 written=656
+  ->  GroupAggregate  (cost=18973.40..20102.02 rows=786 width=56) (actual time=89.941..105.681 rows=208 loops=1)
+        Group Key: oi.seller_id
+        Filter: (count(DISTINCT oi.order_id) > 100)
+        Rows Removed by Filter: 2762
+        Buffers: shared hit=3 read=2960, temp read=654 written=656
+        ->  Sort  (cost=18973.40..19246.71 rows=109323 width=38) (actual time=89.898..95.963 rows=110197 loops=1)
+              Sort Key: oi.seller_id, oi.order_id
+              Sort Method: external merge  Disk: 5232kB
+              Buffers: shared hit=3 read=2960, temp read=654 written=656
+              ->  Hash Join  (cost=3889.31..6831.53 rows=109323 width=38) (actual time=21.311..54.120 rows=110197 loops=1)
+                    Hash Cond: (oi.order_id = o.order_id)
+                    Buffers: shared read=2960
+                    ->  Seq Scan on order_items oi  (cost=0.00..2646.50 rows=112650 width=38) (actual time=0.006..11.857 rows=112650 loops=1)
+                          Buffers: shared read=1520
+                    ->  Hash  (cost=2683.01..2683.01 rows=96504 width=16) (actual time=21.008..21.009 rows=96478 loops=1)
+                          Buckets: 131072  Batches: 1  Memory Usage: 5547kB
+                          Buffers: shared read=1440
+                          ->  Seq Scan on orders o  (cost=0.00..2683.01 rows=96504 width=16) (actual time=0.010..12.120 rows=96478 loops=1)
+                                Filter: ((status)::text = 'delivered'::text)
+                                Rows Removed by Filter: 2963
+                                Buffers: shared read=1440
+Planning:
+  Buffers: shared hit=233 read=53
+Planning Time: 0.674 ms
+Execution Time: 106.258 ms
