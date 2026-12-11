@@ -1,0 +1,29 @@
+SET
+WindowAgg  (cost=29565.01..31235.08 rows=95433 width=68) (actual time=59.221..59.233 rows=23 loops=1)
+  Buffers: shared hit=2924
+  ->  Sort  (cost=29565.01..29803.59 rows=95433 width=36) (actual time=59.193..59.196 rows=23 loops=1)
+        Sort Key: monthly.month
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=2924
+        ->  Subquery Scan on monthly  (cost=14917.36..19060.65 rows=95433 width=36) (actual time=59.110..59.173 rows=23 loops=1)
+              Buffers: shared hit=2921
+              ->  HashAggregate  (cost=14917.36..18106.32 rows=95433 width=44) (actual time=59.109..59.170 rows=23 loops=1)
+                    Group Key: date_trunc('month'::text, o.purchase_timestamp)
+                    Planned Partitions: 4  Batches: 1  Memory Usage: 801kB
+                    Buffers: shared hit=2921
+                    ->  Hash Join  (cost=3867.52..7064.87 rows=109252 width=22) (actual time=17.181..48.606 rows=110197 loops=1)
+                          Hash Cond: (oi.order_id = o.order_id)
+                          Buffers: shared hit=2921
+                          ->  Seq Scan on order_items oi  (cost=0.00..2628.50 rows=112650 width=22) (actual time=0.003..4.443 rows=112650 loops=1)
+                                Buffers: shared hit=1502
+                          ->  Hash  (cost=2662.01..2662.01 rows=96441 width=24) (actual time=16.874..16.874 rows=96478 loops=1)
+                                Buckets: 131072  Batches: 1  Memory Usage: 6301kB
+                                Buffers: shared hit=1419
+                                ->  Seq Scan on orders o  (cost=0.00..2662.01 rows=96441 width=24) (actual time=0.006..7.663 rows=96478 loops=1)
+                                      Filter: (status = 'delivered'::text)
+                                      Rows Removed by Filter: 2963
+                                      Buffers: shared hit=1419
+Planning:
+  Buffers: shared hit=388
+Planning Time: 0.642 ms
+Execution Time: 59.684 ms
