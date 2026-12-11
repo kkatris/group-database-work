@@ -1,0 +1,46 @@
+SET
+Limit  (cost=22703.48..22703.51 rows=10 width=72) (actual time=175.465..175.469 rows=10 loops=1)
+  Buffers: shared hit=11 read=3329, temp read=625 written=627
+  ->  Sort  (cost=22703.48..22716.44 rows=5183 width=72) (actual time=175.459..175.463 rows=10 loops=1)
+        Sort Key: (sum(oi.price)) DESC
+        Sort Method: top-N heapsort  Memory: 26kB
+        Buffers: shared hit=11 read=3329, temp read=625 written=627
+        ->  GroupAggregate  (cost=21432.89..22591.48 rows=5183 width=72) (actual time=155.801..175.423 rows=74 loops=1)
+              Group Key: (COALESCE(pc.category_name_en, p.category_name, 'unknown'::text))
+              Buffers: shared hit=8 read=3329, temp read=625 written=627
+              ->  Sort  (cost=21432.89..21706.34 rows=109380 width=54) (actual time=155.753..164.773 rows=110197 loops=1)
+                    Sort Key: (COALESCE(pc.category_name_en, p.category_name, 'unknown'::text)), oi.order_id
+                    Sort Method: external merge  Disk: 5000kB
+                    Buffers: shared hit=8 read=3329, temp read=625 written=627
+                    ->  Hash Left Join  (cost=5003.98..8536.84 rows=109380 width=54) (actual time=26.463..88.498 rows=110197 loops=1)
+                          Hash Cond: (p.category_name = pc.category_name)
+                          Buffers: shared hit=2 read=3329
+                          ->  Hash Join  (cost=5001.34..8230.71 rows=109380 width=37) (actual time=26.430..75.541 rows=110197 loops=1)
+                                Hash Cond: (oi.product_id = p.product_id)
+                                Buffers: shared hit=1 read=3329
+                                ->  Hash Join  (cost=3889.94..6832.15 rows=109380 width=38) (actual time=20.322..53.373 rows=110197 loops=1)
+                                      Hash Cond: (oi.order_id = o.order_id)
+                                      Buffers: shared read=2960
+                                      ->  Seq Scan on order_items oi  (cost=0.00..2646.50 rows=112650 width=38) (actual time=0.006..11.469 rows=112650 loops=1)
+                                            Buffers: shared read=1520
+                                      ->  Hash  (cost=2683.01..2683.01 rows=96554 width=16) (actual time=20.014..20.015 rows=96478 loops=1)
+                                            Buckets: 131072  Batches: 1  Memory Usage: 5547kB
+                                            Buffers: shared read=1440
+                                            ->  Seq Scan on orders o  (cost=0.00..2683.01 rows=96554 width=16) (actual time=0.008..11.253 rows=96478 loops=1)
+                                                  Filter: (status = 'delivered'::text)
+                                                  Rows Removed by Filter: 2963
+                                                  Buffers: shared read=1440
+                                ->  Hash  (cost=699.51..699.51 rows=32951 width=31) (actual time=5.966..5.967 rows=32953 loops=1)
+                                      Buckets: 65536  Batches: 1  Memory Usage: 2561kB
+                                      Buffers: shared hit=1 read=369
+                                      ->  Seq Scan on products p  (cost=0.00..699.51 rows=32951 width=31) (actual time=0.009..2.808 rows=32953 loops=1)
+                                            Buffers: shared hit=1 read=369
+                          ->  Hash  (cost=1.73..1.73 rows=73 width=35) (actual time=0.019..0.019 rows=74 loops=1)
+                                Buckets: 1024  Batches: 1  Memory Usage: 13kB
+                                Buffers: shared hit=1
+                                ->  Seq Scan on product_categories pc  (cost=0.00..1.73 rows=73 width=35) (actual time=0.004..0.008 rows=74 loops=1)
+                                      Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=288 read=68
+Planning Time: 0.995 ms
+Execution Time: 175.958 ms

@@ -1,0 +1,39 @@
+SET
+Sort  (cost=30590.98..30664.10 rows=29248 width=121) (actual time=329.250..329.254 rows=3 loops=1)
+  Sort Key: (round(((COALESCE((sum(order_payments.payment_value)), '0'::numeric) / i.items_total) * '100'::numeric), 1))
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=102893 read=5023
+  ->  Hash Join  (cost=15315.85..26520.86 rows=29248 width=121) (actual time=205.811..329.233 rows=3 loops=1)
+        Hash Cond: (o.order_id = i.order_id)
+        Join Filter: (COALESCE((sum(order_payments.payment_value)), '0'::numeric) < (0.8 * i.items_total))
+        Rows Removed by Join Filter: 98196
+        Buffers: shared hit=102890 read=5023
+        ->  Hash Right Join  (cost=3911.35..14639.14 rows=98234 width=57) (actual time=28.815..237.235 rows=98207 loops=1)
+              Hash Cond: (order_payments.order_id = o.order_id)
+              Buffers: shared hit=102890 read=2963
+              ->  GroupAggregate  (cost=0.42..9525.16 rows=95289 width=48) (actual time=1.683..185.503 rows=99440 loops=1)
+                    Group Key: order_payments.order_id
+                    Buffers: shared hit=102890 read=1523
+                    ->  Index Scan using order_payments_pkey on order_payments  (cost=0.42..7814.62 rows=103886 width=22) (actual time=1.442..158.452 rows=103886 loops=1)
+                          Buffers: shared hit=102890 read=1523
+              ->  Hash  (cost=2683.01..2683.01 rows=98234 width=25) (actual time=26.669..26.670 rows=98207 loops=1)
+                    Buckets: 131072  Batches: 1  Memory Usage: 6585kB
+                    Buffers: shared read=1440
+                    ->  Seq Scan on orders o  (cost=0.00..2683.01 rows=98234 width=25) (actual time=0.013..15.235 rows=98207 loops=1)
+                          Filter: (status <> ALL ('{canceled,unavailable}'::text[]))
+                          Rows Removed by Filter: 1234
+                          Buffers: shared read=1440
+        ->  Hash  (cost=10294.22..10294.22 rows=88822 width=48) (actual time=66.069..66.071 rows=98666 loops=1)
+              Buckets: 131072  Batches: 1  Memory Usage: 6318kB
+              Buffers: shared read=2060
+              ->  Subquery Scan on i  (cost=0.42..10294.22 rows=88822 width=48) (actual time=0.042..55.767 rows=98666 loops=1)
+                    Buffers: shared read=2060
+                    ->  GroupAggregate  (cost=0.42..9406.00 rows=88822 width=48) (actual time=0.041..50.674 rows=98666 loops=1)
+                          Group Key: order_items.order_id
+                          Buffers: shared read=2060
+                          ->  Index Scan using order_items_pkey on order_items  (cost=0.42..7450.85 rows=112650 width=28) (actual time=0.037..18.846 rows=112650 loops=1)
+                                Buffers: shared read=2060
+Planning:
+  Buffers: shared hit=216 read=36 dirtied=2
+Planning Time: 1.260 ms
+Execution Time: 329.425 ms

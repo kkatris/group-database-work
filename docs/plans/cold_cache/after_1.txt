@@ -1,0 +1,73 @@
+SET
+Limit  (cost=9401.77..9401.79 rows=5 width=94) (actual time=58.690..59.284 rows=5 loops=1)
+  Buffers: shared hit=10 read=3106
+  ->  Sort  (cost=9401.77..9407.68 rows=2364 width=94) (actual time=58.688..59.282 rows=5 loops=1)
+        Sort Key: (sum(oi.price) FILTER (WHERE ((o.status = 'delivered'::text) AND (o.purchase_timestamp >= ($1 - '1 year'::interval))))) DESC
+        Sort Method: top-N heapsort  Memory: 25kB
+        Buffers: shared hit=10 read=3106
+        ->  Hash Join  (cost=9297.22..9362.51 rows=2364 width=94) (actual time=57.021..58.839 rows=2525 loops=1)
+              Hash Cond: (s.zip_prefix = z.zip_prefix)
+              Buffers: shared hit=7 read=3106
+              ->  Hash Join  (cost=8741.74..8800.82 rows=2364 width=86) (actual time=53.253..54.397 rows=2525 loops=1)
+                    Hash Cond: (s.seller_id = oi.seller_id)
+                    Buffers: shared hit=7 read=2982
+                    ->  Seq Scan on sellers s  (cost=0.00..50.95 rows=3095 width=22) (actual time=0.008..0.205 rows=3095 loops=1)
+                          Buffers: shared read=20
+                    ->  Hash  (cost=8712.19..8712.19 rows=2364 width=80) (actual time=53.229..53.820 rows=2525 loops=1)
+                          Buckets: 4096  Batches: 1  Memory Usage: 171kB
+                          Buffers: shared hit=7 read=2962
+                          ->  Finalize HashAggregate  (cost=8670.61..8712.19 rows=2364 width=80) (actual time=52.354..53.584 rows=2525 loops=1)
+                                Group Key: oi.seller_id
+                                Filter: (sum(oi.price) FILTER (WHERE ((o.status = 'delivered'::text) AND (o.purchase_timestamp >= ($3 - '1 year'::interval)))) IS NOT NULL)
+                                Batches: 1  Memory Usage: 2417kB
+                                Rows Removed by Filter: 570
+                                Buffers: shared hit=7 read=2962
+                                InitPlan 2 (returns $1)
+                                  ->  Result  (cost=0.32..0.33 rows=1 width=8) (actual time=0.021..0.023 rows=1 loops=1)
+                                        Buffers: shared hit=1 read=2
+                                        InitPlan 1 (returns $0)
+                                          ->  Limit  (cost=0.29..0.32 rows=1 width=8) (actual time=0.020..0.021 rows=1 loops=1)
+                                                Buffers: shared hit=1 read=2
+                                                ->  Index Only Scan Backward using idx_orders_purchase_date on orders  (cost=0.29..2916.51 rows=99441 width=8) (actual time=0.020..0.020 rows=1 loops=1)
+                                                      Index Cond: (purchase_timestamp IS NOT NULL)
+                                                      Heap Fetches: 0
+                                                      Buffers: shared hit=1 read=2
+                                InitPlan 4 (returns $3)
+                                  ->  Result  (cost=0.32..0.33 rows=1 width=8) (actual time=0.010..0.011 rows=1 loops=1)
+                                        Buffers: shared hit=3
+                                        InitPlan 3 (returns $2)
+                                          ->  Limit  (cost=0.29..0.32 rows=1 width=8) (actual time=0.010..0.010 rows=1 loops=1)
+                                                Buffers: shared hit=3
+                                                ->  Index Only Scan Backward using idx_orders_purchase_date on orders orders_1  (cost=0.29..2916.51 rows=99441 width=8) (actual time=0.009..0.010 rows=1 loops=1)
+                                                      Index Cond: (purchase_timestamp IS NOT NULL)
+                                                      Heap Fetches: 0
+                                                      Buffers: shared hit=3
+                                ->  Gather  (cost=8349.18..8628.36 rows=2376 width=112) (actual time=48.231..50.180 rows=5352 loops=1)
+                                      Workers Planned: 1
+                                      Params Evaluated: $1, $3
+                                      Workers Launched: 1
+                                      Buffers: shared hit=7 read=2962
+                                      ->  Partial HashAggregate  (cost=7349.18..7390.76 rows=2376 width=112) (actual time=46.812..47.548 rows=2676 loops=2)
+                                            Group Key: oi.seller_id
+                                            Batches: 1  Memory Usage: 1905kB
+                                            Buffers: shared hit=3 read=2960
+                                            Worker 0:  Batches: 1  Memory Usage: 1905kB
+                                            ->  Parallel Hash Join  (cost=2756.13..5112.74 rows=66265 width=45) (actual time=13.626..30.592 rows=56325 loops=2)
+                                                  Hash Cond: (oi.order_id = o.order_id)
+                                                  Buffers: shared hit=3 read=2960
+                                                  ->  Parallel Seq Scan on order_items oi  (cost=0.00..2182.65 rows=66265 width=44) (actual time=0.074..5.347 rows=56325 loops=2)
+                                                        Buffers: shared read=1520
+                                                  ->  Parallel Hash  (cost=2024.95..2024.95 rows=58495 width=33) (actual time=13.219..13.220 rows=49720 loops=2)
+                                                        Buckets: 131072  Batches: 1  Memory Usage: 8032kB
+                                                        Buffers: shared read=1440
+                                                        ->  Parallel Seq Scan on orders o  (cost=0.00..2024.95 rows=58495 width=33) (actual time=0.059..5.656 rows=49720 loops=2)
+                                                              Buffers: shared read=1440
+              ->  Hash  (cost=315.77..315.77 rows=19177 width=20) (actual time=3.689..3.690 rows=19177 loops=1)
+                    Buckets: 32768  Batches: 1  Memory Usage: 1241kB
+                    Buffers: shared read=124
+                    ->  Seq Scan on zip_codes z  (cost=0.00..315.77 rows=19177 width=20) (actual time=0.009..1.425 rows=19177 loops=1)
+                          Buffers: shared read=124
+Planning:
+  Buffers: shared hit=377 read=64 dirtied=2
+Planning Time: 1.195 ms
+Execution Time: 59.608 ms
